@@ -791,19 +791,29 @@ static __noinline int clock_step(const struct precision_clock *precision_clk,
 			  (uint32_t)(sampled_time % NSEC_PER_SEC),
 			  clock_abs_delta_u64(ptp_clk.timestamp.t2, phc_now_ns));
 
+	/* The clock keeps running between the read and the write, so any time
+	 * spent in between is lost from the new setting. Locking the scheduler
+	 * bounds that window to interrupt latency for a preemptible PTP thread,
+	 * and unlike irq_lock() still allows a driver that sleeps.
+	 */
+	k_sched_lock();
+
 	ret = precision_clock_read(precision_clk, &current_time);
 	if (ret < 0) {
+		k_sched_unlock();
 		LOG_WRN_RATELIMIT("Failed to read PHC time for clock step (err %d)", ret);
 		return ret;
 	}
 
 	ret = precision_time_sub(current_time, offset, &target_time);
 	if (ret < 0) {
+		k_sched_unlock();
 		LOG_WRN_RATELIMIT("Failed to calculate PHC time for clock step (err %d)", ret);
 		return ret;
 	}
 
 	ret = precision_clock_set(precision_clk, target_time);
+	k_sched_unlock();
 	if (ret < 0) {
 		LOG_WRN_RATELIMIT("Failed to set PHC time (err %d)", ret);
 		return ret;
