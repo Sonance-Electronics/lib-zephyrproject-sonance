@@ -147,4 +147,25 @@ ZTEST(ptp_msg_pool, test_message_with_all_tlv_containers_is_accepted)
 	ptp_msg_unref(msg);
 }
 
+/* A TLV added to an outgoing message is released with the message. */
+ZTEST(ptp_msg_pool, test_added_tlv_is_released_with_message)
+{
+	struct ptp_tlv_container *containers[TLV_POOL_SIZE + 1];
+	struct ptp_msg *msg;
+
+	msg = ptp_msg_alloc();
+	zassert_not_null(msg, "message not allocated");
+
+	msg->header.type_major_sdo_id = PTP_MSG_MANAGEMENT;
+	msg->header.msg_length = sizeof(struct ptp_management_msg);
+
+	zassert_not_null(ptp_msg_add_tlv(msg, sizeof(struct ptp_tlv)), "TLV not added");
+
+	ptp_msg_unref(msg);
+
+	zassert_equal(take_tlv_containers(containers, ARRAY_SIZE(containers)), TLV_POOL_SIZE,
+		      "the added TLV was not released with the message");
+	free_tlv_containers(containers, TLV_POOL_SIZE);
+}
+
 ZTEST_SUITE(ptp_msg_pool, NULL, NULL, NULL, NULL, NULL);
