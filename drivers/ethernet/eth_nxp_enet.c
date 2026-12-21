@@ -263,6 +263,14 @@ static int eth_nxp_enet_tx(const struct device *dev, struct net_pkt *pkt)
 	frame_is_timestamped =
 		eth_get_ptp_data(net_pkt_iface(pkt), pkt) || net_pkt_is_tx_timestamping(pkt);
 
+#if !defined(CONFIG_PTP_CLOCK_NXP_ENET)
+	/*
+	 * Without the PTP clock driver there is no TX reclaim: nothing would
+	 * read the timestamp or release the reference taken below.
+	 */
+	frame_is_timestamped = false;
+#endif
+
 	/*
 	 * Take the TX completion's reference before the frame is queued: the
 	 * completion can run before ENET_SendFrame() returns, and taking it
